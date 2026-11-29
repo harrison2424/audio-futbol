@@ -1,25 +1,25 @@
 # Changelog
 
-## Sin publicar
+## v0.18.0
 
-- **LaLiga 2026-27** incorpora 20 clubes con plantillas actualizadas, un calendario de 38 jornadas, guardado propio y un resumen final con zonas europeas y descenso. Está en **Nuevo juego > Ligas europeas**, junto a Premier League.
-- **Cambios condicionales en amistosos y torneos:** prepara hasta tres sustituciones con nombres, minuto y condición. Puedes activarlas por marcador, cansancio, lesión o diferencia de expulsiones, y editarlas también durante el partido.
-- **Modo carrera unificado:** Brasil se juega desde el catálogo normal con las Séries A, B y C, Copa do Brasil, repechaje de ascenso y clasificación continental. Los guardados anteriores siguen siendo recuperables.
-- **Fichajes negociados por calendario:** tecla D para el saldo; filtros por liga, club, posición, edad y media; ofertas y contraofertas con respuestas y vencimientos en días del juego. Los acuerdos no mueven dinero hasta su confirmación.
-- **Bitácoras y estado físico:** figura, estadísticas, resumen contextual, lesiones entre partidos, alertas de cansancio y cambios programables por minuto y situación.
-
-- **Carrera mundial de DT:** elige por nombre o liga entre 2.381 clubes de 91 países y 160 divisiones, o abre una liga del Creador. El DT conserva reputación, resultados y puestos laborales al dimitir, cambiar de equipo o ser destituido.
-- **Simulación y gestión mundial:** marcadores rápidos basados en alineación, forma y localía; fichajes de la IA por necesidad y presupuesto; ascensos entre divisiones enlazadas y tablas de fondo. La carrera mundial tiene su propio guardado.
-- **Carrera de DT en Brasil:** dirige un club de la Série A o B durante varias temporadas. Juega o simula desde un calendario con liga y Copa do Brasil, asciende o desciende y clasifica a copas continentales.
-- **Gestión accesible del club:** tablero táctico, presupuesto, negociación de fichajes, ojeo y promoción de juveniles, mensajes y objetivos de la directiva. El guardado es independiente de los torneos que ya existían.
+- **Modo carrera mundial de dirección técnica:** elige por nombre, región o liga entre 2.381 clubes de 91 países y 160 divisiones, o abre una liga válida del Creador. Brasil se juega desde el mismo catálogo con las Séries A, B y C, Copa do Brasil, repechaje de ascenso y clasificación continental, manteniendo recuperables los guardados anteriores de Brasil. El DT conserva reputación, puntos y trayectoria al dimitir, cambiar de equipo o ser destituido, con vacantes y ofertas en otras ligas al cierre de temporada.
+- **Mercado negociado por calendario, cantera y bitácoras:** tecla `D` para escuchar el presupuesto disponible; filtros combinados por nombre, liga, club, posición, edad y media; ofertas y contraofertas con respuestas y vencimientos en días simulados (sin mover dinero hasta confirmar); ojeo y promoción de juveniles; simulación realista y bitácoras con figura, estadísticas, resumen contextual, lesiones entre partidos y alertas de cansancio.
+- **Creador de equipos y torneos:** menú accesible en **Menú principal > Crear** para crear o editar planteles y configurar torneos (ligas, liguillas, grupos, eliminación directa o formatos oficiales), probarlos sin tocar las partidas oficiales e intercambiar aportes ZIP con esquema versionado.
+- **Nuevas ligas y plantillas actualizadas:**
+  - **LaLiga 2026-27 (aporte de mutebalflani-ui):** 20 clubes con plantillas actualizadas, calendario de 38 jornadas, desempate por enfrentamientos directos, zonas europeas y descenso, y guardado propio en **Nuevo juego > Ligas europeas** junto a Premier League.
+  - **Brasileirão Série A y Série B 2026:** dos modos con partidas guardadas independientes y 20 clubes por división con plantillas de la base de datos. La Série B incluye el repechaje de ascenso del tercero al sexto a ida y vuelta.
+  - **Liga Profesional Argentina 2025 (aporte de rewin99):** 20 clubes, 38 jornadas a ida y vuelta sin playoffs, zonas de Libertadores, Sudamericana y descenso, y plantillas completas con puestos tácticos.
+- **Tablero táctico espacial y cambios condicionales:**
+  - **Tablero táctico 2D por líneas:** navegación por líneas y puestos con pistas de audio estéreo según el lado del campo, resumen de calidad efectiva en vivo y tarjetas amarillas acumuladas (`I`), intercambio de puestos (`Espacio`), retiro de titulares (`Suprimir`) y opción de limpiar o reacomodar la alineación al cambiar de esquema.
+  - **Cambios condicionales en amistosos y torneos:** prepara hasta tres sustituciones con nombres, minuto mínimo y condición (marcador, cansancio, lesión o diferencia de expulsiones) desde la preparación previa o durante el partido con `X > Cambios por situación`.
+- **Narración, estadísticas, reglamento y estabilidad:**
+  - **Comentarios del partido:** 206 frases revisadas en español seleccionadas para el inicio, el descanso, el final y jugadas concretas, espaciadas en vivo y sin celebrar goles anulados por el VAR.
+  - **Historial de voz más limpio:** las opciones de los menús y del tablero táctico se anuncian sin guardarse en el historial, y al saltar al primer o último mensaje se lee directamente el contenido.
+  - **Desglose de disparos:** estadísticas separadas de tiros al poste, atajados, desviados y bloqueados o interceptados.
+  - **Correcciones de reglamento, datos y audio:** el VAR ya no anula tiros libres directos por fuera de juego, se aplica el límite reglamentario de 7 jugadores tras expulsiones, se conserva el puesto táctico exacto de cada fila CSV aunque se repitan nombres de jugadores o clubes, y se reforzó la estabilidad del mezclador de audio y la música de menú en Windows.
 
 ## v0.17.0
 
-- **Creador de equipos y torneos**: menú accesible para editar planteles, configurar formatos, probar sin tocar las partidas oficiales e intercambiar aportes ZIP con un formato común.
-- **Historial de voz más limpio**: las opciones de los menús y del tablero táctico se anuncian sin guardarse en el historial. Al saltar al primero o al último se lee directamente el mensaje.
-- **Comentarios del partido**: 206 frases revisadas en español, seleccionadas para el inicio, el descanso, el final y jugadas concretas. Los comentarios en vivo se espacian y solo celebran los goles que no anula el VAR.
-- **Brasileirão Série A y Série B 2026**: dos modos con partidas guardadas independientes y 20 clubes por división con plantillas de la base de datos. La Série B incluye el repechaje de ascenso del tercero al sexto, a ida y vuelta.
-- **Puestos de jugadores**: el juego conserva el puesto táctico de cada fila del CSV al cargar y guardar una plantilla, aunque otro jugador o equipo use el mismo nombre de jugador.
 - **Sistema táctico completo con nueve esquemas y puestos concretos (aporte de Asuma-Sarutovi)**:
   - **Nueve esquemas disponibles**: `4-3-3`, `4-4-2`, `4-2-3-1`, `4-5-1`, `4-1-4-1`, `3-5-2`, `3-4-3`, `5-3-2` y `5-4-1`, con puestos específicos (laterales, carrileros, centrales, pivote, interiores, volantes, mediapuntas, extremos y delanteros). Cada jugador posee un puesto natural (columna opcional `puesto` en los CSV, lista de jugadores conocidos o estimación estable) y rinde un poco menos fuera de él.
   - **Preparación previa al partido**: antes de cada partido que juegas puedes elegir esquema, modificar el once titular y consultar el banquillo, intercambiar posiciones, invertir bandas de laterales/carrileros y extremos/volantes, fijar cobradores de penales, tiros libres y córners, elegir mentalidad en cinco niveles (de muy defensiva a muy ofensiva), revisar rendimiento, ataques por banda y el esquema/once del rival. Lo que ajustas antes del partido se guarda con tu partida.

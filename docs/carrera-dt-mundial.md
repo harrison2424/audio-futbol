@@ -4,7 +4,7 @@ Dirige cualquier club del catálogo disponible y conserva tu carrera de entrenad
 
 ## Cómo probarla
 
-1. En la rama `develop`, inicia con `conda activate futbol` y `pythonw jugar.pyw`. Abre **Nuevo juego → Modo carrera**.
+1. Desde código fuente, inicia con `conda activate futbol` y `pythonw jugar.pyw`. Abre **Nuevo juego → Modo carrera**.
 2. Busca un club por nombre o elígelo por región, país y división. Brasil se elige ahí mismo. Registra tu nombre de DT y pulsa **D** en el centro de carrera para oír el saldo.
 3. En **Gestión del club → Fichajes y presupuesto**, combina filtros y envía una oferta. Avanza días para recibir respuesta; no cambia el saldo hasta que confirmes el traspaso. Prueba también renegociar una oferta recibida.
 4. En **Oficina → Director técnico**, revisa el historial y los puntos. Si dimites, avanza una jornada a la vez y busca vacantes. Al terminar el año puedes consultar ofertas en otras ligas antes de iniciar la temporada siguiente.

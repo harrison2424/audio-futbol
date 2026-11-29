@@ -4,7 +4,7 @@ Este documento conserva la auditoría y el funcionamiento de la primera integrac
 
 ## Prueba con teclado
 
-1. Desde la rama `develop`, ejecuta `conda activate futbol` y luego `pythonw jugar.pyw`.
+1. Desde código fuente, ejecuta `conda activate futbol` y luego `pythonw jugar.pyw`.
 2. Abre **Partidas guardadas → Continuar: Carrera de DT en Brasil, guardado anterior**. Escucha fecha, rival y localía al enfocar **Jugar**. Simula el siguiente partido y confirma que se anuncia el marcador.
 3. Abre **Gestión del club**. Prueba el tablero táctico, envía un ojeador y consulta un juvenil. En **Fichajes y presupuesto**, busca por posición, nombre o club. Rechaza una contraoferta y verifica que no se toca el saldo; acepta otra y comprueba el cambio en la plantilla y en los movimientos.
 4. Consulta **Oficina**. Vuelve al menú principal con Escape y retoma la partida en **Partidas guardadas**. Comprueba que se conservan partido, táctica, fichaje y juveniles.
