@@ -5,12 +5,14 @@ from __future__ import annotations
 from audiofutbol.domain.competitions.brazil_career import BrazilianCareer
 from audiofutbol.domain.competitions.factory import CLUB_COMPETITIONS
 from audiofutbol.domain.competitions.world_career import WorldCareer
+from audiofutbol.domain.competitions.international_career import InternationalCareer
 from audiofutbol.scenes.base import GameContext, Scene
 from audiofutbol.scenes.career_hub import (
     continue_brazil_career, continue_world_career, start_world_career,
 )
 from audiofutbol.scenes.creation import run_creation_menu
 from audiofutbol.scenes.friendly import run_friendly_match
+from audiofutbol.scenes.legacy_archive import run_legacy_archive
 from audiofutbol.scenes.league_hub import (
     continue_saved_league,
     start_custom_cup,
@@ -18,6 +20,7 @@ from audiofutbol.scenes.league_hub import (
     start_new_nations_league,
 )
 from audiofutbol.scenes.options import run_options_menu
+from audiofutbol.scenes.international_career_scene import start_international_career, continue_international_career
 from audiofutbol.scenes.updater_scene import check_updates_on_startup_if_ready
 from audiofutbol.scenes.world_cup_hub import continue_world_cup, start_new_world_cup
 from audiofutbol.version import APP_NAME, VERSION
@@ -44,6 +47,7 @@ class MainMenuScene:
 
         new_game_entries = [
             ("Modo carrera", lambda: start_world_career(ctx)),
+            ("Carrera internacional de selecciones", lambda: start_international_career(ctx)),
             ("Mundial", lambda: start_new_world_cup(ctx)),
             ("Liga de Naciones", lambda: start_new_nations_league(ctx)),
             ("Liga de Campeones", lambda: start_new_club_competition(ctx, "champions")),
@@ -68,9 +72,9 @@ class MainMenuScene:
                 ctx.audio.play_menu_music()
             choice = ctx.ui.menu(
                 "Menú principal",
-                ["Nuevo juego", "Partidas guardadas", "Crear", "Opciones", "Salir"],
+                ["Nuevo juego", "Partidas guardadas", "Crear", "Archivo histórico", "Opciones", "Salir"],
             )
-            if choice is None or choice == 4:
+            if choice is None or choice == 5:
                 ctx.ui.speak("Hasta luego.", interrupt=True)
                 ctx.window.pause(600)
                 return None
@@ -100,9 +104,13 @@ class MainMenuScene:
                         continue_brazil_career(ctx)
                     elif slot_key == WorldCareer.KEY:
                         continue_world_career(ctx)
+                    elif slot_key == InternationalCareer.KEY:
+                        continue_international_career(ctx)
                     else:
                         continue_saved_league(ctx, slot_key)
             elif choice == 2:
                 run_creation_menu(ctx)
             elif choice == 3:
+                run_legacy_archive(ctx)
+            elif choice == 4:
                 run_options_menu(ctx)

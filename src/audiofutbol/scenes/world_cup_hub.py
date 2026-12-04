@@ -7,16 +7,20 @@ from audiofutbol.scenes.base import GameContext
 from audiofutbol.scenes.creation_preview import simulate_preview
 from audiofutbol.scenes.customize import choose_national_field
 from audiofutbol.scenes.match_scene import run_tournament_match
+from audiofutbol.scenes.historical_rewards import (
+    award_new_user_matches, award_user_championship, same_team_identity,
+)
 from audiofutbol.ui.widgets import squad_lines
 
 
 def _finish_world_cup(ctx: GameContext, wc: WorldCup, *, preview: bool = False) -> None:
     assert wc.podium is not None
     champ, runner_up, third = wc.podium
-    if champ is wc.user_team:
+    award_user_championship(ctx, wc, champ, preview=preview)
+    if same_team_identity(champ, wc.user_team):
         ctx.audio.play_theme("musica_fanfarria", volume=0.8)
         ctx.audio.play_sfx("ovacion")
-    elif runner_up is wc.user_team:
+    elif same_team_identity(runner_up, wc.user_team):
         ctx.audio.play_theme("musica_derrota", volume=0.65)
     else:
         ctx.audio.play_menu_music()
@@ -28,9 +32,9 @@ def _finish_world_cup(ctx: GameContext, wc: WorldCup, *, preview: bool = False) 
     top = wc.top_scorers(1)
     if top:
         ctx.ui.speak("Máximo goleador: " + top[0])
-    if champ is wc.user_team:
+    if same_team_identity(champ, wc.user_team):
         ctx.ui.speak("¡Enhorabuena, has ganado el Mundial!")
-    elif runner_up is wc.user_team:
+    elif same_team_identity(runner_up, wc.user_team):
         ctx.ui.speak(f"{wc.user_team.name} termina como subcampeón del mundo.")
     if not preview:
         ctx.saves.delete(WorldCup.KEY)
@@ -107,16 +111,20 @@ def run_world_cup_hub(ctx: GameContext, wc: WorldCup, *, preview: bool = False) 
 
         act = actions[choice]
         if act in ("jugar", "sim_mio"):
+            history_start = len(wc.history)
             run_tournament_match(ctx, wc, simulate=(act == "sim_mio"))
             wc.simulate_remaining(ctx.match_settings())
             notice = wc.close_phase()
+            award_new_user_matches(ctx, wc, history_start, preview=preview)
             if notice:
                 ctx.ui.speak(notice)
             if wc.champion is None:
                 ctx.ui.reader("Resultados de la fase", wc.results_lines(phase))
         elif act == "sim_fase":
+            history_start = len(wc.history)
             wc.simulate_remaining(ctx.match_settings())
             notice = wc.close_phase()
+            award_new_user_matches(ctx, wc, history_start, preview=preview)
             if notice:
                 ctx.ui.speak(notice)
         elif act == "sim_todo":
@@ -124,8 +132,10 @@ def run_world_cup_hub(ctx: GameContext, wc: WorldCup, *, preview: bool = False) 
                 simulate_preview(ctx, wc)
                 continue
             while wc.champion is None:
+                history_start = len(wc.history)
                 wc.simulate_remaining(ctx.match_settings())
                 wc.close_phase()
+                award_new_user_matches(ctx, wc, history_start, preview=preview)
         elif act == "mi_grupo":
             grp = wc.group_of(wc.user_team)
             if grp:

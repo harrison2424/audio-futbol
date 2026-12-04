@@ -20,6 +20,7 @@ from audiofutbol.domain.competitions.club_tournaments import (
     PremierLeague,
 )
 from audiofutbol.domain.competitions.nations_league import NationsLeague
+from audiofutbol.domain.competitions.international_career import InternationalCareer
 from audiofutbol.domain.competitions.world_cup import WorldCup
 from audiofutbol.domain.competitions.world_career import WorldCareer
 
@@ -174,6 +175,7 @@ CLUB_COMPETITIONS: dict[str, ClubCompetitionSpec] = {
 
 SAVE_SLOTS: tuple[tuple[str, str], ...] = (
     (WorldCareer.KEY, WorldCareer.TITLE),
+    (InternationalCareer.KEY, InternationalCareer.TITLE),
     (BrazilianCareer.KEY, f"{BrazilianCareer.TITLE}, guardado anterior"),
     ("mundial", "Mundial"),
     ("liga", "Liga de Naciones"),
@@ -193,6 +195,7 @@ SAVE_SLOTS: tuple[tuple[str, str], ...] = (
 
 _CLASS_BY_TYPE: dict[str, type[Any]] = {
     WorldCareer.KEY: WorldCareer,
+    InternationalCareer.KEY: InternationalCareer,
     BrazilianCareer.KEY: BrazilianCareer,
     "mundial": WorldCup,
     "liga": NationsLeague,

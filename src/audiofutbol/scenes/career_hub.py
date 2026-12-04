@@ -8,6 +8,9 @@ from contextlib import nullcontext
 import pygame
 
 from audiofutbol.data.competition_loader import LIBERTADORES_SOUTH, load_registered_club_field
+from audiofutbol.data.historical_progression import (
+    migrate_historical_roster_ages, migrate_purchased_historical_ages,
+)
 from audiofutbol.domain.competitions.brazil_career import BrazilianCareer, ContinentalField
 from audiofutbol.domain.competitions.career_brazil_rules import CONTINENTAL_TYPES, LEAGUES
 from audiofutbol.domain.competitions.career_core import ManagerCareer, SeasonRecord, career_date
@@ -16,10 +19,18 @@ from audiofutbol.domain.competitions.world_career import WorldCareer, WorldSeaso
 from audiofutbol.domain.models import format_result_text
 from audiofutbol.scenes.base import GameContext
 from audiofutbol.scenes.career_management import MenuAction, _edit_tactics, money, open_menu, run_club_menu
+from audiofutbol.scenes.career_enhancements import run_career_enhancements
+from audiofutbol.scenes.career_training_scene import run_individual_training
+from audiofutbol.scenes.career_staff_scene import run_career_staff
+from audiofutbol.scenes.brazil_contract_scene import run_brazil_contracts
 from audiofutbol.scenes.match_scene import run_tournament_match
+from audiofutbol.scenes.historical_rewards import (
+    award_existing_career_history, career_match_keys, award_new_career_matches,
+    award_career_championships,
+)
 from audiofutbol.scenes.world_career_ui import choose_new_world_career, manager_actions, read_world_tables, world_record_line
-from audiofutbol.scenes.world_market_scene import finances, transfer_wait
-from audiofutbol.scenes.world_match_ui import read_match_logs
+from audiofutbol.scenes.world_market_scene import ai_finances, finances, transfer_wait
+from audiofutbol.scenes.world_match_ui import read_fitness, read_match_logs
 from audiofutbol.ui.widgets import AudioUI
 
 
@@ -85,6 +96,31 @@ def _continental_field(ctx: GameContext, key: str) -> ContinentalField:
     return data, [*first.values(), *second.values()]
 
 
+
+
+def _read_retirement_archive(ctx: GameContext, career: ManagerCareer) -> None:
+    """Read the persistent history of retired players and their regenerated successors."""
+    history = getattr(career, "retirement_history", [])
+    if not history:
+        ctx.ui.reader("Historial de retiros y regeneraciones", [
+            "Todavía no se ha retirado ningún futbolista en esta carrera."
+        ])
+        return
+    lines = []
+    for event in reversed(history[-100:]):
+        year = int(event.get("year", 0) or 0)
+        club = str(event.get("club", "club no identificado"))
+        player = str(event.get("player", "Futbolista"))
+        age = int(event.get("age", 0) or 0)
+        overall = int(event.get("overall", 0) or 0)
+        successor = str(event.get("successor_name", player))
+        lines.append(
+            f"{year}. {player}, {age} años, media {overall}, se retiró de {club}. "
+            f"Su nueva generación apareció como {successor}, con 17 años."
+        )
+    ctx.ui.reader("Historial de retiros y regeneraciones", lines)
+
+
 def _record_line(record: SeasonRecord | WorldSeasonRecord) -> str:
     if isinstance(record, WorldSeasonRecord):
         return world_record_line(record)
@@ -133,6 +169,7 @@ def _advance_to_next_window(ctx: GameContext, career: ManagerCareer) -> bool:
     rounds = 0
     settings = ctx.match_settings()
     employed = career.employed
+    known_match_keys = career_match_keys(career)
     while agenda := career.agenda():
         fixture = agenda[0]
         if isinstance(career, WorldCareer):
@@ -146,6 +183,9 @@ def _advance_to_next_window(ctx: GameContext, career: ManagerCareer) -> bool:
         if career.window and career.window != opening_window:
             break
         career.finish_round(fixture, settings)
+        known_match_keys = award_new_career_matches(ctx, career, known_match_keys)
+        for title_message in award_career_championships(ctx, career):
+            ctx.ui.speak(title_message)
         rounds += 1
         if employed and not career.employed:
             ctx.ui.speak("La directiva te destituyó. Consulta tu perfil y las ofertas en Oficina.")
@@ -217,6 +257,7 @@ def _competition_menu(ctx: GameContext, career: ManagerCareer, changed: Callable
             actions.append(("Simular hasta la próxima ventana de fichajes", fast_forward))
         if isinstance(career, WorldCareer):
             actions.append(("Mundo del fútbol: tablas de la temporada anterior", lambda: read_world_tables(ctx, career)))
+        if isinstance(career, (WorldCareer, BrazilianCareer)):
             actions.insert(1, ("Bitácoras: figura y estadísticas", lambda: read_match_logs(ctx, career)))
         index = open_menu(ctx, "Temporada", actions, cursor)
         if index is None:
@@ -282,6 +323,28 @@ def run_career_hub(ctx: GameContext, career: ManagerCareer) -> None:
 
 
 def _run_career_hub(ctx: GameContext, career: ManagerCareer) -> None:
+    # Correct historical-roster ages when opening older career saves; the original
+    # birth dates remain intact and the season age becomes the starting career age.
+    career_rosters = list(career.clubs.values())
+    corrected_rosters = migrate_historical_roster_ages(
+        ctx.paths, career_rosters, career_year=career.year,
+    )
+    corrected_purchased = migrate_purchased_historical_ages(
+        ctx.paths, career_rosters, career_year=career.year,
+    )
+    corrected_ages = corrected_rosters + corrected_purchased
+    if corrected_ages:
+        ctx.saves.save(career.KEY, career)
+        ctx.ui.speak(
+            f"Se corrigieron las edades jugables de {corrected_ages} futbolistas históricos. "
+            "Sus fechas de nacimiento biográficas se conservaron y ahora envejecerán desde la temporada de la carrera."
+        )
+    # BrazilianCareer saves created before this bridge did not award match points.
+    # Backfill only missing stable match keys; the historical profile blocks duplicates.
+    for history_message in award_existing_career_history(ctx, career):
+        ctx.ui.speak(history_message)
+    for title_message in award_career_championships(ctx, career):
+        ctx.ui.speak(title_message)
     unsaved = False
 
     def save() -> None:
@@ -297,56 +360,59 @@ def _run_career_hub(ctx: GameContext, career: ManagerCareer) -> None:
 
     def advance(simulate: bool) -> None:
         settings = ctx.match_settings()
+        known_match_keys = career_match_keys(career)
         agenda = career.agenda()
         if not agenda:
             return
         employed = career.employed
         fixture = agenda[0]
-        if isinstance(career, WorldCareer):
-            if _transfer_pause(ctx, career, fixture.day):
-                save()
-                return
-            if fixture.user_index is not None:
-                while alerts := career.lineup_alerts(fixture):
-                    choice = ctx.ui.menu(
-                        f"Aviso antes del partido. {len(alerts)} titulares con cansancio o lesión",
-                        ["Editar el once", "Leer avisos", "Continuar con los jugadores disponibles", "Volver"],
-                    )
-                    if choice == 0:
-                        _edit_tactics(ctx, career, save)
-                    elif choice == 1:
-                        ctx.ui.reader("Avisos de plantilla", alerts)
-                    elif choice == 2:
-                        break
-                    else:
-                        save()
-                        return
+        if isinstance(career, WorldCareer) and _transfer_pause(ctx, career, fixture.day):
+            save()
+            return
+        if isinstance(career, (WorldCareer, BrazilianCareer)) and fixture.user_index is not None:
+            while alerts := career.lineup_alerts(fixture):
+                choice = ctx.ui.menu(
+                    f"Aviso antes del partido. {len(alerts)} titulares con cansancio o lesión",
+                    ["Editar el once", "Leer avisos", "Continuar con los jugadores disponibles", "Volver"],
+                )
+                if choice == 0:
+                    _edit_tactics(ctx, career, save)
+                elif choice == 1:
+                    ctx.ui.reader("Avisos de plantilla", alerts)
+                elif choice == 2:
+                    break
+                else:
+                    save()
+                    return
         career.prepare_round(fixture)
-        uses_full_match = fixture.user_index is not None and (not simulate or not isinstance(career, WorldCareer))
+        uses_full_match = fixture.user_index is not None and not simulate
         if uses_full_match:
             scope = ctx.ui.navigation_shortcuts({}) if isinstance(ctx.ui, AudioUI) else nullcontext()
             with scope:
-                if isinstance(career, WorldCareer):
-                    draw = fixture.tournament
-                    home, away = draw.pairs[fixture.user_index]
-                    sides = (draw.user_team, away if home is draw.user_team else home)
-                    played = run_tournament_match(ctx, draw, simulate=simulate,
-                                                  initial_fatigue=career.health_for_fixture(*sides),
-                                                  planned_changes=career.changes)
-                    if played is not None:
-                        career.record_match(draw, sides, played, simulated=False)
-                else:
-                    run_tournament_match(ctx, fixture.tournament, simulate=simulate)
+                draw = fixture.tournament
+                home, away = draw.pairs[fixture.user_index]
+                sides = (draw.user_team, away if home is draw.user_team else home)
+                fatigue = career.health_for_fixture(*sides) if isinstance(career, (WorldCareer, BrazilianCareer)) else None
+                planned = career.changes if isinstance(career, WorldCareer) else None
+                played = run_tournament_match(
+                    ctx, draw, simulate=False, initial_fatigue=fatigue, planned_changes=planned,
+                )
+                if played is not None and isinstance(career, (WorldCareer, BrazilianCareer)):
+                    career.record_match(draw, sides, played, simulated=False)
         elif fixture.user_index is None and employed:
             ctx.ui.speak("Avanzando el calendario hasta el próximo partido de tu club.")
         elif not employed:
             ctx.ui.speak("Simulando una jornada sin club.")
         while True:
-            last_log = career.match_logs[-1:] if isinstance(career, WorldCareer) else []
+            has_match_logs = isinstance(career, (WorldCareer, BrazilianCareer))
+            last_log = career.match_logs[-1:] if has_match_logs else []
             messages = career.finish_round(fixture, settings)
+            known_match_keys = award_new_career_matches(ctx, career, known_match_keys)
+            for title_message in award_career_championships(ctx, career):
+                ctx.ui.speak(title_message)
             for message in messages[1:] if uses_full_match else messages:
                 ctx.ui.speak(message)
-            if isinstance(career, WorldCareer) and not uses_full_match and career.match_logs[-1:] != last_log:
+            if has_match_logs and not uses_full_match and career.match_logs[-1:] != last_log:
                 log = career.match_logs[-1]
                 ctx.ui.speak(f"{log.takeaway} {log.mvp} Puedes leer el detalle en Temporada, Bitácoras.")
             uses_full_match = False
@@ -365,10 +431,27 @@ def _run_career_hub(ctx: GameContext, career: ManagerCareer) -> None:
         record = career.season_record()
         if not ctx.ui.confirm(_record_line(record) + " ¿Iniciar la temporada siguiente?"):
             return
+        for title_message in award_career_championships(ctx, career):
+            ctx.ui.speak(title_message)
         try:
             if isinstance(career, BrazilianCareer):
                 field = _continental_field(ctx, record.qualified_for) if record.qualified_for else None
-                career.new_season(field)
+                offer = None
+                if not career.employed:
+                    offers = career.job_offers()
+                    if offers:
+                        selected = ctx.ui.menu(
+                            "Puestos disponibles en Brasil",
+                            [f"{item.club}, {career.draws[item.division].TITLE}. Reputación requerida: {item.required_points}."
+                             for item in offers] + ["Continuar sin club", "Volver"],
+                        )
+                        if selected is None or selected == len(offers) + 1:
+                            return
+                        if selected < len(offers):
+                            offer = offers[selected]
+                    else:
+                        ctx.ui.speak("Aún no hay ofertas disponibles. Puedes iniciar la temporada sin club y volver a consultar.")
+                career.new_season(field, offer=offer)
             else:
                 career.new_season()
         except (ValueError, KeyError, TypeError) as exc:
@@ -397,10 +480,30 @@ def _run_career_hub(ctx: GameContext, career: ManagerCareer) -> None:
         actions.append(("Temporada: calendario y resultados", lambda: _competition_menu(ctx, career, save)))
         if career.employed:
             actions.append(("Gestión del club", lambda: run_club_menu(ctx, career, save)))
-        if isinstance(career, WorldCareer):
-            if career.employed:
-                actions.append(("Dinero y movimientos, tecla D para oír el saldo", lambda: finances(ctx, career)))
+        if isinstance(career, BrazilianCareer) and career.employed:
+            def resign_brazil() -> None:
+                if not ctx.ui.confirm("¿Presentar tu dimisión? Tu historial y reputación se conservarán, pero quedarás sin club."):
+                    return
+                career.coach.leave(career.year, career.day, career.elapsed, career.managed,
+                                   career.league.TITLE, "Dimisión")
+                career.notify(f"Presentaste tu dimisión en {career.managed}. Puedes buscar otro puesto en Brasil al finalizar la temporada.")
+                save()
+            actions.append(("Presentar dimisión voluntaria", resign_brazil))
+        if isinstance(career, (WorldCareer, BrazilianCareer)) and career.employed:
+            actions.append(("Entrenamiento individual y desarrollo de atributos",
+                            lambda: run_individual_training(ctx, career, save)))
+            actions.append(("Cuerpo técnico y especializaciones del entrenador",
+                            lambda: run_career_staff(ctx, career, save)))
+            actions.append(("Parte médico y cansancio", lambda: read_fitness(ctx, career)))
+            actions.append(("Dinero y movimientos, tecla D para oír el saldo", lambda: finances(ctx, career)))
+            actions.append(("Finanzas, salarios y contratos de clubes de IA",
+                            lambda: ai_finances(ctx, career)))
+            actions.append(("Gestión ampliada: directiva, patrocinadores y scouting",
+                            lambda: (run_career_enhancements(ctx, career, save), save())))
             actions.append(("Avanzar días sin jugar", lambda: transfer_wait(ctx, career, save)))
+        if isinstance(career, (WorldCareer, BrazilianCareer)):
+            actions.append(("Historial de leyendas: retiros y regeneraciones",
+                            lambda: _read_retirement_archive(ctx, career)))
         actions.extend([(f"Oficina. {career.unread} mensajes sin leer", lambda: _office(ctx, career, save)),
                         ("Guardar ahora", save_now)])
         label = career.club.name if career.employed else "Sin club"

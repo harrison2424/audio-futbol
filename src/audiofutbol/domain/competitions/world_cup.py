@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import uuid
 from typing import Any
 
 from audiofutbol.domain.match.engine import MatchEngine
@@ -19,7 +20,7 @@ def fair_play_for_order(res: MatchResult, direct: bool) -> tuple[int, int]:
 
 
 class WorldCup:
-    """World Cup tournament supporting 8, 16, 32, or 48 teams (with 8 best thirds)."""
+    """World Cup tournament supporting 8, 16, 24, 32, or 48 teams."""
 
     KEY = "mundial"
     TITLE = "Mundial"
@@ -31,6 +32,7 @@ class WorldCup:
     }
 
     def __init__(self, teams: list[Team], user_team: Team, _skip_init: bool = False) -> None:
+        self.campaign_id: str = uuid.uuid4().hex
         self.teams: list[Team] = list(teams)
         self.user_team: Team = user_team
         self.user_eliminated: bool = False
@@ -77,9 +79,13 @@ class WorldCup:
                     f"Bombo {pot_idx + 1}: sale {team.name}, grupo {GROUP_LETTERS[g_idx]}"
                 )
 
+    @property
+    def qualified_thirds_count(self) -> int:
+        return {6: 4, 12: 8}.get(self.group_count, 0)
+
     def _build_phases(self) -> None:
         self.phases = [(f"Fase de grupos, jornada {k + 1}", "g", k) for k in range(3)]
-        t = 32 if self.group_count == 12 else self.group_count * 2
+        t = {6: 16, 12: 32}.get(self.group_count, self.group_count * 2)
         while t >= 4:
             self.phases.append((self.ROUND_NAMES[t], "k", t))
             t //= 2
@@ -129,7 +135,7 @@ class WorldCup:
         return None
 
     def _best_thirds(self, thirds: list[Team]) -> list[Team]:
-        return sorted(thirds, key=self._sort_key)[:8]
+        return sorted(thirds, key=self._sort_key)[:self.qualified_thirds_count]
 
     def best_thirds_lines(self) -> list[str]:
         thirds = [self.standings(g)[2] for g in self.groups]
@@ -138,13 +144,33 @@ class WorldCup:
             row = self.table[team.name]
             grp = self.group_of(team)
             letter = GROUP_LETTERS[self.groups.index(grp)] if grp else "?"
-            status = "Pasa" if idx < 8 else "No pasa"
+            status = "Pasa" if idx < self.qualified_thirds_count else "No pasa"
             out.append(
                 f"{idx + 1}. {team.name}, tercero del grupo {letter}, {row['pts']} puntos, "
                 f"diferencia {row['gf'] - row['gc']:+d}, goles a favor {row['gf']}, "
                 f"fair play {row.get('fp', 0)}. {status}"
             )
         return out
+
+    def _pairings_24(
+        self, firsts: list[Team], seconds: list[Team], thirds: list[Team]
+    ) -> list[tuple[Team, Team]]:
+        """Pair 6 group winners, 6 runners-up and 4 best thirds into 16 places."""
+        best: list[tuple[Team, Team]] = []
+        for _ in range(500):
+            f, s, tr = list(firsts), list(seconds), list(thirds)
+            random.shuffle(f)
+            random.shuffle(s)
+            random.shuffle(tr)
+            pairs = [(f[k], tr[k]) for k in range(4)]
+            pairs += [(f[4 + k], s[k]) for k in range(2)]
+            remaining = s[2:]
+            pairs += [(remaining[k], remaining[k + 1]) for k in range(0, 4, 2)]
+            best = pairs
+            if all(self.group_of(a) is not self.group_of(b) for a, b in pairs):
+                break
+        random.shuffle(best)
+        return best
 
     def _pairings_48(
         self, firsts: list[Team], seconds: list[Team], thirds: list[Team]
@@ -241,6 +267,9 @@ class WorldCup:
             if self.group_count == 12:
                 self.qualified_thirds = self._best_thirds(thirds)
                 pairs = self._pairings_48(firsts, seconds, self.qualified_thirds)
+            elif self.group_count == 6:
+                self.qualified_thirds = self._best_thirds(thirds)
+                pairs = self._pairings_24(firsts, seconds, self.qualified_thirds)
             else:
                 half1 = [(firsts[k], seconds[k + 1]) for k in range(0, self.group_count, 2)]
                 half2 = [(firsts[k + 1], seconds[k]) for k in range(0, self.group_count, 2)]
@@ -249,13 +278,17 @@ class WorldCup:
             if self.user_team not in self.alive:
                 self.user_eliminated = True
                 notice = f"{self.user_team.name} queda eliminada en la fase de grupos."
-                if self.group_count == 12 and self.user_team in thirds:
-                    notice += " Fue tercera de su grupo y no entró entre los ocho mejores terceros."
+                if self.qualified_thirds_count and self.user_team in thirds:
+                    notice += (
+                        f" Fue tercera de su grupo y no entró entre los "
+                        f"{self.qualified_thirds_count} mejores terceros."
+                    )
             else:
                 notice = f"{self.user_team.name} se clasifica para la siguiente fase."
-                if self.group_count == 12 and self.user_team in self.qualified_thirds:
+                if self.qualified_thirds_count and self.user_team in self.qualified_thirds:
                     notice = (
-                        f"{self.user_team.name} se clasifica como una de las ocho mejores terceras."
+                        f"{self.user_team.name} se clasifica como una de las "
+                        f"{self.qualified_thirds_count} mejores terceras."
                     )
         elif kind == "k":
             winners = [self.match_winner(i) for i in range(len(self.pairs))]
@@ -354,6 +387,7 @@ class WorldCup:
     def to_dict(self) -> dict[str, Any]:
         return {
             "type": self.KEY,
+            "campaign_id": self.campaign_id,
             "teams": [t.to_dict() for t in self.teams],
             "user_team": self.user_team.name,
             "user_eliminated": self.user_eliminated,
@@ -391,6 +425,7 @@ class WorldCup:
         teams = [Team.from_dict(t) for t in data["teams"]]
         by_name = {t.name: t for t in teams}
         wc = cls(teams, by_name[data["user_team"]], _skip_init=True)
+        wc.campaign_id = str(data.get("campaign_id") or uuid.uuid4().hex)
         wc.user_eliminated = bool(data["user_eliminated"])
         wc.tiebreaker_rnd = {k: float(v) for k, v in data["tiebreaker_rnd"].items()}
         wc.table = data["table"]
