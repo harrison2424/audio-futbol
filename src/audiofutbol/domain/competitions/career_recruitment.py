@@ -12,8 +12,17 @@ from audiofutbol.domain.models import Player, Team
 
 
 def player_age(player: Player, year: int) -> tuple[int, bool]:
-    if player.birth_year is not None:
-        return year - player.birth_year, False
+    """Use the same persisted age anchor as Career DT and retirement.
+
+    Historical players may have a real DOB but a different playable age for the
+    reference season. Simulated players may have a stable age/year anchor even
+    when no DOB is available. Reading only ``birth_year`` ignored both anchors
+    and made market filters disagree with squad and retirement screens.
+    """
+    current = player.age(year)
+    if current > 0:
+        estimated = not bool(player.birth_year or player.birth_date)
+        return current, estimated
     rng = Random(f"career-age-v1:{club_key(player.name)}:{player.position}")
     start = round(rng.triangular(18, 36, 25)) + int(player.position == "POR")
     return start + year - FIRST_YEAR, True

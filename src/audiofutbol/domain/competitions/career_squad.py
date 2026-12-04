@@ -64,7 +64,20 @@ def refresh_squad(source: Team, target: Team) -> None:
         local = existing.get(player.name)
         if local is None:
             local = clean_player(player)
-        local.overall, local.number = player.overall, player.number
+        # Synchronize the career-facing football profile into every competition
+        # snapshot while preserving that tournament's goals, cards, assists and
+        # disciplinary state. This is required for individual training and for
+        # retired players' regenerated identities to reach pending draws.
+        for attribute in (
+            "position", "overall", "number", "puesto", "birth_year",
+            "player_id", "nationality", "birth_date", "birth_date_source",
+            "club_id", "club_verification", "club_source_url", "retirement_age",
+            "is_legend", "is_regenerated", "regenerated_from",
+            "simulation_age", "simulation_year", "club_player_name",
+            "birth_date_source_url", "career_age", "career_age_year",
+        ):
+            setattr(local, attribute, getattr(player, attribute))
+        local.attributes = dict(player.attributes or {})
         players.append(local)
     target.players = players
     copy_tactics(source, target)

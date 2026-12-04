@@ -2,17 +2,62 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
+import zlib
 import pickle
 from typing import Any
 
 from audiofutbol.domain.competitions.brazil_career import BrazilianCareer
 from audiofutbol.domain.competitions.factory import SAVE_SLOTS, deserialize_competition
 from audiofutbol.domain.competitions.world_career import WorldCareer
+from audiofutbol.domain.competitions.international_career import InternationalCareer
 from audiofutbol.engine.paths import AppPaths
 
 SAVE_SCHEMA_VERSION = 1
+SAVE_COMPRESSION_THRESHOLD = 1_500_000
+SAVE_MAX_DECOMPRESSED_BYTES = 128 * 1024 * 1024
+SAVE_ENCODING = "zlib-json-base64-v1"
+
+
+def _encode_payload_for_storage(payload: dict[str, Any]) -> dict[str, Any] | str:
+    """Keep ordinary saves readable and pack very large career saves safely.
+
+    Large WorldCareer saves include every club's financial history and contract
+    records. The game still stores JSON, but oversized payloads are wrapped in a
+    versioned base64/zlib envelope to avoid multi-megabyte repetitive JSON files.
+    Existing uncompressed JSON saves remain unchanged and readable.
+    """
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(raw) < SAVE_COMPRESSION_THRESHOLD:
+        return payload
+    packed = base64.b64encode(zlib.compress(raw, level=6)).decode("ascii")
+    return {"_save_encoding": SAVE_ENCODING, "payload_zlib": packed}
+
+
+def _decode_payload_from_storage(payload: dict[str, Any]) -> dict[str, Any]:
+    """Decode a compressed save envelope, or return a legacy JSON payload."""
+    if payload.get("_save_encoding") != SAVE_ENCODING:
+        return payload
+    encoded = payload.get("payload_zlib")
+    if not isinstance(encoded, str) or not encoded:
+        raise ValueError("La partida comprimida no contiene datos válidos.")
+    try:
+        compressed = base64.b64decode(encoded, validate=True)
+        decoder = zlib.decompressobj()
+        raw = decoder.decompress(compressed, SAVE_MAX_DECOMPRESSED_BYTES + 1)
+        if len(raw) > SAVE_MAX_DECOMPRESSED_BYTES or decoder.unconsumed_tail:
+            raise ValueError("La partida descomprimida supera el límite permitido.")
+        raw += decoder.flush()
+        if len(raw) > SAVE_MAX_DECOMPRESSED_BYTES or not decoder.eof:
+            raise ValueError("La partida comprimida está incompleta o supera el límite permitido.")
+        result = json.loads(raw.decode("utf-8"))
+        if not isinstance(result, dict):
+            raise ValueError("La partida comprimida no contiene un objeto JSON.")
+        return result
+    except (ValueError, TypeError, zlib.error, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("No se pudo descomprimir la partida guardada.") from exc
 
 _LEGACY_ALLOWED_CLASSES: frozenset[str] = frozenset(
     {
@@ -276,7 +321,7 @@ class SaveManager:
 
     def legacy_candidates(self, key: str) -> list[Path]:
         """Candidate paths where legacy `.sav` or root `.json` files may reside."""
-        if key in (BrazilianCareer.KEY, WorldCareer.KEY):
+        if key in (BrazilianCareer.KEY, WorldCareer.KEY, InternationalCareer.KEY):
             return []
         return [
             self.base_dir / f"partida_{key}.json",
@@ -301,8 +346,9 @@ class SaveManager:
             }
             target = self.slot_path(key)
             tmp = target.with_suffix(".tmp")
+            stored = _encode_payload_for_storage(payload)
             with tmp.open("w", encoding="utf-8") as fh:
-                json.dump(payload, fh, ensure_ascii=False)
+                json.dump(stored, fh, ensure_ascii=False, separators=(",", ":"))
             tmp.replace(target)
             return True
         except Exception:
@@ -312,6 +358,9 @@ class SaveManager:
         if path.suffix.lower() == ".json":
             with path.open("r", encoding="utf-8") as fh:
                 payload = json.load(fh)
+            if not isinstance(payload, dict):
+                raise ValueError("El archivo de partida no contiene un objeto JSON.")
+            payload = _decode_payload_from_storage(payload)
             raw = payload.get("competition", payload)
             return deserialize_competition(raw)
 

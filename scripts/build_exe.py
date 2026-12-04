@@ -71,17 +71,12 @@ def main() -> None:
     portable_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(exe, portable_dir / "AudioFutbol.exe")
 
-    for folder_name in ("sonidos", "musica", "temas", "datos", "competiciones", "lib", "docs"):
+    for folder_name in ("sonidos", "musica", "temas", "datos", "competiciones", "lib"):
         src = root / folder_name
         if src.is_dir():
             shutil.copytree(src, portable_dir / folder_name)
 
-    for file_name in (
-        "sonidos.txt",
-        "README.md",
-        "CHANGELOG.md",
-        "COLABORAR.md",
-    ):
+    for file_name in ("sonidos.txt",):
         src = root / file_name
         if src.is_file():
             shutil.copy2(src, portable_dir / file_name)

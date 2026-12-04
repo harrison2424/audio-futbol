@@ -146,7 +146,9 @@ class ManagerCareer:
         self.day = day
         if self.window != window and self.window is not None:
             self.notify(f"Abrió la ventana de fichajes {self.window}.")
-        for message in self.academy.advance(self.year, self.elapsed):
+        staff = getattr(self, "staff", None)
+        youth_level = staff.level("youth") if staff is not None else 0
+        for message in self.academy.advance(self.year, self.elapsed, youth_level):
             self.notify(message)
 
     def prepare_round(self, fixture: CareerRound) -> None:
@@ -236,7 +238,14 @@ class ManagerCareer:
     def scout(self) -> list[Prospect]:
         if not self.employed:
             raise ValueError("Necesitas dirigir un club para gestionar la cantera.")
-        players = self.academy.scout(self.club, self.year, self.elapsed, self.market.balance)
+        staff = getattr(self, "staff", None)
+        coach = getattr(self, "coach", None)
+        players = self.academy.scout(
+            self.club, self.year, self.elapsed, self.market.balance,
+            youth_coach_level=staff.level("youth") if staff is not None else 0,
+            scouting_bonus=(coach.skill_level("scouting") if coach is not None and hasattr(coach, "skill_level") else 0)
+                + (staff.level("scouting") * 2 if staff is not None else 0),
+        )
         self.market.post(self.year, self.day, "Informe de ojeo juvenil", -SCOUT_COST)
         self.notify(f"El ojeador encontró {len(players)} juveniles. Ya puedes consultar el informe en Cantera.")
         return players

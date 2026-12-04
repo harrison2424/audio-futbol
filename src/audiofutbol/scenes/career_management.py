@@ -10,6 +10,7 @@ from audiofutbol.domain.competitions.career_academy import SCOUT_COST
 from audiofutbol.domain.competitions.career_market import transfer_value
 from audiofutbol.domain.competitions.career_squad import can_release, can_sign, club_key, copy_tactics, season_copy
 from audiofutbol.domain.competitions.world_career import WorldCareer
+from audiofutbol.domain.competitions.brazil_career import BrazilianCareer
 from audiofutbol.domain.match.state import MatchState
 from audiofutbol.domain.match.tactics import TacticsManager
 from audiofutbol.domain.models import POSITION_NAMES_ES, Player
@@ -244,7 +245,10 @@ def _edit_tactics(ctx: GameContext, career: ManagerCareer, changed: Callable[[],
     if isinstance(career, WorldCareer):
         fixture = next((f for f in career.agenda() if f.user_index is not None), None)
         day = career.elapsed + (fixture.day - career.day if fixture else 0)
-        load = career.fitness.prepare(draft, day)
+        load = career.fitness.prepare(
+            draft, day, recovery_bonus=(career.coach.skill_level("preparation")
+                                        + career.staff.level("fitness")),
+        )
     state = MatchState(draft, season_copy(opponent), ctx.match_settings(), yellow_card_limit=3)
     if load is not None:
         state.enable_workload((load, {}))
@@ -280,6 +284,14 @@ def run_club_menu(ctx: GameContext, career: ManagerCareer, changed: Callable[[],
             ]
         else:
             items.insert(2, ("Fichajes y presupuesto", lambda: _market(ctx, career, changed)))
+            if isinstance(career, BrazilianCareer):
+                from audiofutbol.scenes.brazil_contract_scene import run_brazil_contracts
+                from audiofutbol.scenes.brazil_dressing_room_scene import run_brazil_dressing_room
+                items.insert(3, ("Contratos, salarios y cesiones",
+                                 lambda: run_brazil_contracts(ctx, career, changed)))
+                items.insert(4, ("Vestuario, liderazgo y convivencia",
+                                 lambda: run_brazil_dressing_room(ctx, career, changed)))
+                items.insert(5, ("Parte médico y cansancio", lambda: read_fitness(ctx, career)))
         index = open_menu(ctx, "Gestión del club", items, cursor)
         if index is None:
             return

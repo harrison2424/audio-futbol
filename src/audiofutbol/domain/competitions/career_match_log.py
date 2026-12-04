@@ -52,7 +52,8 @@ def _takeaway(sides: tuple[Team, Team], result: MatchResult) -> str:
 
 
 def build_match_log(
-    year: int, day: int, title: str, sides: tuple[Team, Team], result: MatchResult, *, simulated: bool,
+    year: int, day: int, title: str, sides: tuple[Team, Team], result: MatchResult, *,
+    simulated: bool, analyst_level: int = 0,
 ) -> MatchLog:
     score = format_result_text(*sides, *result.goals, result.penalties)
     candidates = [(rating, name, sides[side].name) for side in range(2)
@@ -70,6 +71,23 @@ def build_match_log(
         mvp = "Sin figura registrada."
     takeaway = _takeaway(sides, result)
     lines = [score, takeaway, mvp]
+    analyst_level = max(0, min(3, int(analyst_level)))
+    if analyst_level:
+        possession = result.statistics.get("Posesión")
+        shots = result.statistics.get("Tiros")
+        on_target = result.statistics.get("A puerta")
+        if possession and len(possession) == 2 and possession[0] != possession[1]:
+            lead = 0 if possession[0] > possession[1] else 1
+            lines.append(f"Análisis del analista: {sides[lead].name} controló más la posesión ({possession[lead]} por ciento).")
+        if shots and len(shots) == 2 and shots[0] != shots[1]:
+            lead = 0 if shots[0] > shots[1] else 1
+            lines.append(f"Análisis de ocasiones: {sides[lead].name} generó más remates ({shots[lead]} frente a {shots[1-lead]}).")
+        if analyst_level >= 2 and on_target and len(on_target) == 2:
+            lines.append(f"Precisión de remate: {sides[0].name} {on_target[0]} tiros a puerta; {sides[1].name} {on_target[1]}.")
+        if analyst_level >= 3 and shots and on_target and len(shots) == len(on_target) == 2:
+            for index, side in enumerate(sides):
+                accuracy = round(100 * on_target[index] / max(1, shots[index]))
+                lines.append(f"Eficacia ofensiva de {side.name}: {accuracy} por ciento de sus remates fueron a puerta.")
     for key, values in result.statistics.items():
         suffix = " por ciento" if key == "Posesión" else ""
         lines.append(f"{key}: {sides[0].name} {values[0]}{suffix}; {sides[1].name} {values[1]}{suffix}.")

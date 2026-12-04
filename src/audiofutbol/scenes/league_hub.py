@@ -18,16 +18,20 @@ from audiofutbol.scenes.customize import (
     pick_participants,
 )
 from audiofutbol.scenes.match_scene import run_tournament_match
+from audiofutbol.scenes.historical_rewards import (
+    award_new_user_matches, award_user_championship, same_team_identity,
+)
 from audiofutbol.ui.widgets import squad_lines
 
 
 def _finish_league(ctx: GameContext, tournament: NationsLeague, *, preview: bool = False) -> None:
     assert tournament.champion is not None
     assert tournament.runner_up is not None
-    if tournament.champion is tournament.user_team:
+    award_user_championship(ctx, tournament, tournament.champion, preview=preview)
+    if same_team_identity(tournament.champion, tournament.user_team):
         ctx.audio.play_theme("musica_fanfarria", volume=0.8)
         ctx.audio.play_sfx("ovacion")
-    elif tournament.runner_up is tournament.user_team:
+    elif same_team_identity(tournament.runner_up, tournament.user_team):
         ctx.audio.play_theme("musica_derrota", volume=0.65)
     else:
         ctx.audio.play_menu_music()
@@ -38,9 +42,9 @@ def _finish_league(ctx: GameContext, tournament: NationsLeague, *, preview: bool
     top = tournament.top_scorers(1)
     if top:
         ctx.ui.speak("Máximo goleador: " + top[0])
-    if tournament.champion is tournament.user_team:
+    if same_team_identity(tournament.champion, tournament.user_team):
         ctx.ui.speak(f"¡Enhorabuena, has ganado la {tournament.TITLE}!")
-    elif tournament.runner_up is tournament.user_team:
+    elif same_team_identity(tournament.runner_up, tournament.user_team):
         ctx.ui.speak(
             f"{tournament.user_team.name} termina como subcampeón de la {tournament.TITLE}."
         )
@@ -141,6 +145,7 @@ def run_league_hub(ctx: GameContext, tournament: NationsLeague, *, preview: bool
 
         act = actions[choice]
         if act in ("jugar", "sim_mio", "sim_fase"):
+            history_start = len(tournament.history)
             if act == "sim_fase":
                 tournament.simulate_remaining(ctx.match_settings())
             else:
@@ -148,6 +153,7 @@ def run_league_hub(ctx: GameContext, tournament: NationsLeague, *, preview: bool
                 tournament.simulate_remaining(ctx.match_settings())
             was_league = tournament.step_type() == "liga"
             notice = tournament.close_step()
+            award_new_user_matches(ctx, tournament, history_start, preview=preview)
             if notice:
                 ctx.ui.speak(notice)
             if tournament.champion is None:
@@ -169,8 +175,10 @@ def run_league_hub(ctx: GameContext, tournament: NationsLeague, *, preview: bool
             ctx.ui.speak(f"Simulando {tournament.LEAGUE_PHASE_LABEL}.")
             notice = ""
             while tournament.champion is None and tournament.step_type() == "liga":
+                history_start = len(tournament.history)
                 tournament.simulate_remaining(ctx.match_settings())
                 notice = tournament.close_step()
+                award_new_user_matches(ctx, tournament, history_start, preview=preview)
             if notice:
                 ctx.ui.speak(notice)
         elif act == "sim_todo":
@@ -178,8 +186,10 @@ def run_league_hub(ctx: GameContext, tournament: NationsLeague, *, preview: bool
                 simulate_preview(ctx, tournament)
                 continue
             while tournament.champion is None:
+                history_start = len(tournament.history)
                 tournament.simulate_remaining(ctx.match_settings())
                 tournament.close_step()
+                award_new_user_matches(ctx, tournament, history_start, preview=preview)
         elif act == "posicion":
             ctx.ui.speak(tournament.position_text() + tournament.home_away_summary())
         elif act == "tabla":

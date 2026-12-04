@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import uuid
 from typing import Any, Callable
 
 from audiofutbol.domain.competitions.scheduling import (
@@ -41,6 +42,7 @@ class NationsLeague:
         away_goals_rule: bool = True,
         _skip_init: bool = False,
     ) -> None:
+        self.campaign_id: str = uuid.uuid4().hex
         self.teams: list[Team] = list(teams)
         self.user_team: Team = user_team
         self.away_goals_rule: bool = away_goals_rule
@@ -633,6 +635,7 @@ class NationsLeague:
     def to_dict(self) -> dict[str, Any]:
         return {
             "type": self.KEY,
+            "campaign_id": self.campaign_id,
             "teams": [t.to_dict() for t in self.teams],
             "user_team": self.user_team.name,
             "away_goals_rule": self.away_goals_rule,
@@ -675,6 +678,7 @@ class NationsLeague:
         }
 
     def _restore_common(self, data: dict[str, Any], by_name: dict[str, Team]) -> None:
+        self.campaign_id = str(data.get("campaign_id") or uuid.uuid4().hex)
         self.away_goals_rule = bool(data["away_goals_rule"])
         self.rounds_count = int(data["rounds_count"])
         self.qualify_count = int(data["qualify_count"])
